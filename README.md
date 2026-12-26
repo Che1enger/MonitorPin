@@ -19,7 +19,11 @@ Windows has no setting for this: an app opens wherever it last remembered being,
 
 64-bit Windows 11, or Windows 10 version 1903 or later. The app needs .NET Framework 4.8, which those versions already include. So far it has been tested on Windows 11 only.
 
-## Build
+## Download
+
+Get [MonitorPin.exe](https://github.com/Che1enger/MonitorPin/releases/latest/download/MonitorPin.exe) from the latest release and run it. There is no installer. Releases are built from this repository by [GitHub Actions](.github/workflows/release.yml).
+
+## Build it yourself
 
 There is nothing to install. The build script uses the C# compiler that ships with Windows:
 

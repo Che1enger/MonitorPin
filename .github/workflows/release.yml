@@ -1,0 +1,57 @@
+# Pushing a tag such as v1.0.0 builds MonitorPin.exe and publishes it as a GitHub release.
+# The release notes are taken from the tag message.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        shell: powershell
+        run: ./build.ps1
+
+      - name: Smoke test
+        shell: powershell
+        run: |
+          $exe = "$PWD\MonitorPin.exe"
+          $config = '"' + "$env:RUNNER_TEMP\rules.xml" + '"'
+          $first = Start-Process $exe -ArgumentList '--tray', '--config', $config -PassThru
+          Start-Sleep 6
+          $first.Refresh()
+          if ($first.HasExited) { throw "MonitorPin exited on start, code $($first.ExitCode)" }
+          if ($first.MainWindowHandle -ne 0) { throw 'The window is visible although --tray was used' }
+
+          # A second launch must show the window of the running copy and exit.
+          $second = Start-Process $exe -ArgumentList '--config', $config -PassThru
+          Start-Sleep 6
+          $first.Refresh()
+          if (-not $second.HasExited) { throw 'The second copy kept running' }
+          if ($first.MainWindowHandle -eq 0) { throw 'The second launch did not show the window' }
+
+          # Closing the window must leave the program in the tray.
+          [void]$first.CloseMainWindow()
+          Start-Sleep 3
+          $first.Refresh()
+          if ($first.HasExited) { throw 'Closing the window ended the program' }
+          Stop-Process -Id $first.Id
+          'Start, second launch and close to tray work'
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # checkout does not keep the message of an annotated tag, so fetch the tag again
+          git fetch --force origin "refs/tags/${env:TAG}:refs/tags/${env:TAG}"
+          gh release create $env:TAG MonitorPin.exe --title "MonitorPin $env:TAG" --notes-from-tag --verify-tag
