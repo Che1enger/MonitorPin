@@ -1,0 +1,8 @@
+# Build output
+*.exe
+*.pdb
+
+# Local editor and tool settings
+.vs/
+.vscode/
+.claude/
