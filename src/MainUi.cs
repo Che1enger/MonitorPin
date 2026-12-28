@@ -38,21 +38,21 @@ namespace MonitorPin
 
         readonly RuleStore store;
         readonly Watcher watcher;
-        readonly LockMirror mirror;
+        readonly LockPicture picture;
         readonly ObservableCollection<Rule> rules;
         readonly Lists lists = new Lists();
         readonly Canvas map;
         readonly TextBlock status;
         readonly FrameworkElement empty;
-        readonly CheckBox autostart, mirrorOnLock;
+        readonly CheckBox autostart, lockPicture;
         List<MonitorInfo> monitors = new List<MonitorInfo>();
-        bool refreshing;
+        bool refreshing, switching;
 
-        public MainUi(RuleStore store, Watcher watcher, LockMirror mirror)
+        public MainUi(RuleStore store, Watcher watcher, LockPicture picture)
         {
             this.store = store;
             this.watcher = watcher;
-            this.mirror = mirror;
+            this.picture = picture;
             rules = new ObservableCollection<Rule>(store.Load());
             foreach (var r in rules) r.PropertyChanged += RuleChanged;
 
@@ -76,17 +76,11 @@ namespace MonitorPin
             autostart.Checked += delegate { SetAutostart(true); };
             autostart.Unchecked += delegate { SetAutostart(false); };
 
-            mirrorOnLock = Ui.Find<CheckBox>(Window, "MirrorOnLock");
-            mirrorOnLock.IsChecked = mirror.Enabled = store.MirrorOnLock;
+            lockPicture = Ui.Find<CheckBox>(Window, "LockPicture");
+            lockPicture.IsChecked = store.LockPicture;
             // Не Click: его не бывает, когда переключатель нажимают через экранный диктор.
-            RoutedEventHandler toggled = delegate
-            {
-                mirror.Enabled = store.MirrorOnLock = mirrorOnLock.IsChecked == true;
-                SaveRules();
-            };
-            mirrorOnLock.Checked += toggled;
-            mirrorOnLock.Unchecked += toggled;
-            mirror.Finished += err => Window.Dispatcher.BeginInvoke(new Action(() => ShowMirrored(err)));
+            lockPicture.Checked += delegate { SwitchLockPicture(true); };
+            lockPicture.Unchecked += delegate { SwitchLockPicture(false); };
 
             Window.Closing += delegate(object s, CancelEventArgs e)
             {
@@ -97,6 +91,7 @@ namespace MonitorPin
             };
             watcher.Placed += (r, m, err) => Window.Dispatcher.BeginInvoke(new Action(() => ShowPlaced(r, m, err)));
             status.Text = "При закрытии окна программа остаётся в трее";
+            if (store.LockPicture) StartLockPicture();
             Ui.StyleTitleBar(Window);
             RulesChanged(false);
             LoadIcons(rules.ToList());
@@ -321,11 +316,30 @@ namespace MonitorPin
             catch (Exception ex) { status.Text = "Не удалось сохранить настройки: " + ex.Message; }
         }
 
-        void ShowMirrored(int error)
+        // ---- Обои при блокировке ----
+
+        async void StartLockPicture()
         {
-            status.Text = error == 0
-                ? DateTime.Now.ToString("HH:mm") + "  Экран блокировки показан на всех мониторах"
-                : "Не удалось показать экран блокировки на всех мониторах (ошибка Windows " + error + ")";
+            string error = await Task.Run(() => picture.Start());
+            if (error != null) status.Text = "Обои при блокировке не работают: " + error;
+        }
+
+        async void SwitchLockPicture(bool on)
+        {
+            if (switching) return;
+            switching = true;
+            lockPicture.IsEnabled = false;
+            status.Text = "Подтвердите запрос Windows, если он появится";
+            string error = await Task.Run(() => on ? picture.TurnOn() : picture.TurnOff());
+
+            // Выключается в любом случае: программа с обоями уже закрыта, даже если удалить её не разрешили.
+            store.LockPicture = on && error == null;
+            lockPicture.IsChecked = store.LockPicture;
+            if (on) status.Text = error == null ? "При блокировке на втором мониторе будут обои" : "Не удалось включить обои: " + error;
+            else status.Text = error == null ? "Обои при блокировке выключены" : "Обои выключены, но программа осталась в Program Files: " + error;
+            lockPicture.IsEnabled = true;
+            switching = false;
+            SaveRules();
         }
 
         void ShowPlaced(Rule r, MonitorInfo m, int error)

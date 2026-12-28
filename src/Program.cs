@@ -56,8 +56,10 @@ namespace MonitorPin
         public static readonly string ExePath = Assembly.GetExecutingAssembly().Location;
 
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == LockPicture.Argument) return LockPicture.RunElevated(args[1]);
+
             bool tray = args.Contains("--tray");
             int c = Array.IndexOf(args, "--config");
             bool custom = c >= 0 && c + 1 < args.Length;
@@ -69,9 +71,10 @@ namespace MonitorPin
             bool first;
             using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset, id, out first))
             {
-                if (!first) { signal.Set(); return; }
+                if (!first) { signal.Set(); return 0; }
                 Run(config, tray, custom, signal);
             }
+            return 0;
         }
 
         static void Run(string config, bool tray, bool custom, EventWaitHandle signal)
@@ -84,9 +87,8 @@ namespace MonitorPin
             var watcher = new Watcher();
             string folder = Path.GetDirectoryName(config);
             Directory.CreateDirectory(folder);
-            var log = new Log(Path.Combine(folder, "log.txt"));
-            var mirror = new LockMirror(watcher, log, folder);
-            var ui = new MainUi(new RuleStore(config), watcher, mirror);
+            var picture = new LockPicture(new Log(folder));
+            var ui = new MainUi(new RuleStore(config), watcher, picture);
 
             var icon = new Forms.NotifyIcon { Text = "MonitorPin", Icon = System.Drawing.Icon.ExtractAssociatedIcon(ExePath) };
             var menu = new Forms.ContextMenuStrip();
@@ -120,13 +122,9 @@ namespace MonitorPin
 
             SessionSwitchEventHandler session = delegate(object s, SessionSwitchEventArgs e)
             {
-                if (e.Reason == SessionSwitchReason.SessionLock) mirror.Lock();
-                else if (e.Reason == SessionSwitchReason.SessionUnlock) mirror.Unlock();
+                if (e.Reason == SessionSwitchReason.SessionUnlock) ThreadPool.QueueUserWorkItem(delegate { picture.Check(); });
             };
             SystemEvents.SessionSwitch += session;
-            SessionEndingEventHandler ending = delegate { mirror.RestoreNow(); };
-            SystemEvents.SessionEnding += ending;
-            mirror.Recover();
 
             // При входе в Windows часть программ успевает открыться раньше нас - расставляем и их.
             watcher.Start(tray);
@@ -137,8 +135,7 @@ namespace MonitorPin
             SystemEvents.DisplaySettingsChanged -= displays;
             SystemEvents.UserPreferenceChanged -= prefs;
             SystemEvents.SessionSwitch -= session;
-            SystemEvents.SessionEnding -= ending;
-            mirror.RestoreNow();
+            picture.Stop();
             watcher.Stop();
             icon.Visible = false;
             icon.Dispose();

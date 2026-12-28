@@ -44,15 +44,25 @@ if (-not (Test-Path $ico)) {
     $w.Close()
 }
 
+# Программа с обоями для блокировки собирается первой и кладётся внутрь MonitorPin.exe.
+$helper = Join-Path ([IO.Path]::GetTempPath()) "MonitorPin-LockPicture-$PID.exe"
+& "$net\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /warn:3 /codepage:65001 /utf8output "/out:$helper" `
+    "/win32icon:$ico" "/win32manifest:$src\lock\app.manifest" "/lib:$net,$net\WPF" `
+    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:WindowsBase.dll /r:PresentationCore.dll /r:System.Xaml.dll `
+    "$src\Shared.cs" "$src\lock\LockPicture.cs"
+if ($LASTEXITCODE -ne 0) { throw "Сборка LockPicture.exe не удалась (код $LASTEXITCODE)" }
+
 $opts = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/warn:3', '/codepage:65001', '/utf8output',
     "/out:$Out", "/win32icon:$ico", "/win32manifest:$src\app.manifest",
-    "/resource:$ico,app.ico", "/resource:$src\ui\Main.xaml,Main.xaml", "/resource:$src\ui\Picker.xaml,Picker.xaml", "/resource:$src\ui\Theme.xaml,Theme.xaml",
+    "/resource:$ico,app.ico", "/resource:$helper,LockPicture.exe", "/resource:$src\ui\Main.xaml,Main.xaml", "/resource:$src\ui\Picker.xaml,Picker.xaml", "/resource:$src\ui\Theme.xaml,Theme.xaml",
     "/lib:$net,$net\WPF",
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Xml.dll', '/r:System.Xml.Linq.dll', '/r:Microsoft.CSharp.dll', '/r:System.Xaml.dll',
     '/r:WindowsBase.dll', '/r:PresentationCore.dll', '/r:PresentationFramework.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll'
 ) + (Get-ChildItem $src -Filter *.cs | ForEach-Object { $_.FullName })
 
 & "$net\csc.exe" $opts
-if ($LASTEXITCODE -ne 0) { throw "Сборка не удалась (код $LASTEXITCODE)" }
+$code = $LASTEXITCODE
+Remove-Item $helper
+if ($code -ne 0) { throw "Сборка не удалась (код $code)" }
 "Готово: $Out"

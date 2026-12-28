@@ -55,7 +55,7 @@ namespace MonitorPin
         public const long WS_CHILD = 0x40000000, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_MAXIMIZEBOX = 0x00010000;
         public const long WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
         public const uint GW_OWNER = 4, GA_ROOT = 2;
-        public const int SW_MAXIMIZE = 3, SW_SHOWNOACTIVATE = 4, SW_SHOWMINNOACTIVE = 7, SW_RESTORE = 9;
+        public const int SW_MAXIMIZE = 3, SW_SHOWNOACTIVATE = 4, SW_RESTORE = 9;
         public const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOOWNERZORDER = 0x200, SWP_ASYNCWINDOWPOS = 0x4000;
         public const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_UNCLOAKED = 0x8018;
         public const uint WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
@@ -81,8 +81,6 @@ namespace MonitorPin
         [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern bool GetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
         [DllImport("user32.dll", SetLastError = true)] public static extern bool SetWindowPlacement(IntPtr h, ref WINDOWPLACEMENT p);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
@@ -147,7 +145,7 @@ namespace MonitorPin
         public static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid riid, out IPropertyStore store);
         [DllImport("ole32.dll")] public static extern int PropVariantClear(ref PROPVARIANT v);
 
-        // ---- Мониторы ----
+        // ---- Имена мониторов ----
 
         [StructLayout(LayoutKind.Sequential)] public struct LUID { public uint Low; public int High; }
 
@@ -160,9 +158,7 @@ namespace MonitorPin
             public uint flags;
         }
 
-        // Поля после adapter имеют смысл только для источника (infoType = 1).
-        [StructLayout(LayoutKind.Sequential, Size = 64)]
-        public struct MODE_INFO { public uint infoType, id; public LUID adapter; public uint w, h, format; public int x, y; }
+        [StructLayout(LayoutKind.Sequential, Size = 64)] public struct MODE_INFO { public uint infoType, id; public LUID adapter; }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct SOURCE_NAME
@@ -183,10 +179,6 @@ namespace MonitorPin
         [DllImport("user32.dll")] public static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
         [DllImport("user32.dll")]
         public static extern int QueryDisplayConfig(uint flags, ref uint nPaths, [Out] PATH_INFO[] paths, ref uint nModes, [Out] MODE_INFO[] modes, IntPtr topology);
-        [DllImport("user32.dll")]
-        public static extern int SetDisplayConfig(uint nPaths, PATH_INFO[] paths, uint nModes, MODE_INFO[] modes, uint flags);
-        public const uint SDC_TOPOLOGY_CLONE = 2, SDC_TOPOLOGY_EXTEND = 4, SDC_USE_DATABASE_CURRENT = 0xF,
-            SDC_USE_SUPPLIED = 0x20, SDC_APPLY = 0x80, SDC_ALLOW_CHANGES = 0x400;
         [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref SOURCE_NAME s);
         [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref TARGET_NAME s);
 

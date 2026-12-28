@@ -191,13 +191,12 @@ namespace MonitorPin
             return true;
         }
 
-        /// <summary>Переносит уже открытые окна: одного правила или всех (rule = null), кроме окон из skip.</summary>
-        public List<IntPtr> PlaceOpen(Rule rule, HashSet<IntPtr> skip = null)
+        /// <summary>Переносит уже открытые окна: одного правила или всех (rule = null).</summary>
+        public List<IntPtr> PlaceOpen(Rule rule)
         {
             var moved = new List<IntPtr>();
             foreach (IntPtr h in WindowInfo.AllCandidates())
             {
-                if (skip != null && skip.Contains(h)) continue;
                 var id = AppIdentity.FromWindow(h);
                 if (id == null) continue;
                 var r = rule == null ? FindRule(id) : rule.Matches(id) ? rule : null;

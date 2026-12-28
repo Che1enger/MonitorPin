@@ -12,7 +12,7 @@ Windows has no setting for this: an app opens wherever it last remembered being,
 - Six window positions: as is, maximized, or the left, right, top or bottom half.
 - Pick apps from the ones open now, from everything installed, or by choosing a file. Microsoft Store apps and browser web apps (PWAs) are supported.
 - One button to rearrange the windows that are already open.
-- Optional lock screen on every monitor. Windows shows it only on the main one and leaves the others black.
+- Optional lock screen wallpaper on the other monitors. Windows shows the lock screen only on the main one and leaves the rest black.
 - Optional start with Windows.
 - Light and dark theme, following the system.
 
@@ -46,7 +46,7 @@ The interface is currently in Russian only. These are the main controls:
 | Расставить открытые окна | Move windows that are already open |
 | Открыть | Launch the app, or move its open window |
 | Запускать вместе с Windows | Start with Windows |
-| Экран блокировки на всех мониторах | Show the lock screen on all monitors |
+| Обои на втором мониторе при блокировке | Show the lock screen wallpaper on the other monitors |
 | Как обычно | Keep the window's own size |
 | На весь экран | Maximized |
 | Левая / Правая / Верхняя / Нижняя половина | Left / right / top / bottom half |
@@ -62,11 +62,12 @@ Closing the window keeps MonitorPin running in the tray. To quit, right-click th
 - **Only app launches are handled.** Once an app has been open for more than 30 seconds, its new windows are left where they appear.
 - **A window may flash briefly in its old place** before it is moved, because some apps restore their own position after opening.
 - **Apps running as administrator** can only be moved if MonitorPin also runs as administrator.
-- **The lock screen option duplicates the main display while the computer is locked.** Monitors blink when you lock and unlock, then displays and windows return to where they were. It covers monitors connected to the same graphics card as the main one. It does not affect the sign-in screen after a restart, because MonitorPin is not running yet.
+- **The lock screen wallpaper needs administrator rights once.** Turning it on installs a small helper, `LockPicture.exe`, in `C:\Program Files\MonitorPin`, and a certificate for it; [details below](#lock-screen-wallpaper). Turning it off removes both, so do that before you delete MonitorPin.
+- **The other monitors go black again while the password prompt is open**, and stay black on the sign-in screen after a restart.
 - **The exe is not code-signed**, so SmartScreen or antivirus software may warn about it on other computers.
 - Monitors with different scaling factors are handled in the code but have not been tested yet.
 
-Rules and settings are stored in `%APPDATA%\MonitorPin\rules.xml`. A short log of lock screen switches is kept next to them in `log.txt`. MonitorPin makes no network connections.
+Rules and settings are stored in `%APPDATA%\MonitorPin\rules.xml`. A short log of the lock screen wallpaper is kept next to them in `log.txt`. MonitorPin makes no network connections.
 
 ## How it works
 
@@ -77,8 +78,6 @@ Two details make the rules reliable:
 - **Monitors** are identified by their device path, not by names like `\\.\DISPLAY1`, which Windows can reassign.
 - **Apps** are matched without the version number in their path, so rules survive updates of apps such as Discord.
 
-For the lock screen option it calls `SetDisplayConfig` when the session is locked. Each monitor keeps its own rotation, and the change is not saved to the Windows display settings, so a restart always brings back the normal layout.
-
 | File | Purpose |
 | --- | --- |
 | `src/Watcher.cs` | Detects new windows and decides whether to move them |
@@ -86,10 +85,23 @@ For the lock screen option it calls `SetDisplayConfig` when the session is locke
 | `src/Apps.cs` | Identifies apps, lists installed ones, loads icons |
 | `src/Monitors.cs` | Lists monitors and finds saved ones |
 | `src/Rules.cs` | Rules and their storage |
-| `src/LockMirror.cs` | Shows the lock screen on every monitor |
+| `src/LockPicture.cs` | Installs, starts and removes the lock screen helper |
+| `src/lock/` | The helper that shows the wallpaper |
 | `src/MainUi.cs`, `src/Picker.cs`, `src/ui/` | Interface (WPF) |
 
 The code targets C# 5, because that is what the compiler bundled with Windows supports.
+
+### Lock screen wallpaper
+
+Windows covers the other monitors with black while the computer is locked, and ordinary windows stay below that layer. Only programs with [UIAccess](https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/user-account-control-only-elevate-uiaccess-applications-that-are-installed-in-secure-locations), meant for accessibility tools, can appear above it. Windows grants it only to signed programs in protected folders such as Program Files.
+
+So the wallpaper is shown by a separate small program that is built into `MonitorPin.exe`. When you turn the option on, MonitorPin:
+
+1. copies the helper to `C:\Program Files\MonitorPin`;
+2. creates a certificate on your computer, signs the helper with it and adds the certificate to the trusted root certificates;
+3. deletes the certificate's private key, so nothing else can ever be signed with it.
+
+The helper takes the current lock screen picture from Windows and crops it to fill each monitor. It never covers the main monitor, takes no keyboard input and closes together with MonitorPin.
 
 ## Contributing
 
