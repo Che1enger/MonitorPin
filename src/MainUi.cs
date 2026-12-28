@@ -73,15 +73,19 @@ namespace MonitorPin
             map.SizeChanged += delegate { DrawMap(); };
 
             autostart.IsChecked = Autostart.Enabled;
-            autostart.Click += delegate { ToggleAutostart(); };
+            autostart.Checked += delegate { SetAutostart(true); };
+            autostart.Unchecked += delegate { SetAutostart(false); };
 
             mirrorOnLock = Ui.Find<CheckBox>(Window, "MirrorOnLock");
             mirrorOnLock.IsChecked = mirror.Enabled = store.MirrorOnLock;
-            mirrorOnLock.Click += delegate
+            // Не Click: его не бывает, когда переключатель нажимают через экранный диктор.
+            RoutedEventHandler toggled = delegate
             {
                 mirror.Enabled = store.MirrorOnLock = mirrorOnLock.IsChecked == true;
                 SaveRules();
             };
+            mirrorOnLock.Checked += toggled;
+            mirrorOnLock.Unchecked += toggled;
             mirror.Finished += err => Window.Dispatcher.BeginInvoke(new Action(() => ShowMirrored(err)));
 
             Window.Closing += delegate(object s, CancelEventArgs e)
@@ -348,9 +352,10 @@ namespace MonitorPin
             t.Start();
         }
 
-        void ToggleAutostart()
+        void SetAutostart(bool on)
         {
-            try { Autostart.Enabled = autostart.IsChecked == true; }
+            if (Autostart.Enabled == on) return;
+            try { Autostart.Enabled = on; }
             catch (Exception ex) { status.Text = "Не удалось изменить автозапуск: " + ex.Message; }
             autostart.IsChecked = Autostart.Enabled;
         }

@@ -61,6 +61,7 @@ namespace MonitorPin
         public void Lock()
         {
             locked = true;
+            log.Write(Enabled ? "lock: mirroring" : "lock: the option is off, nothing to do");
             if (Enabled) Enqueue(Enter);
         }
 
@@ -103,7 +104,11 @@ namespace MonitorPin
         {
             if (mirrored) return;
             before = Query();
-            if (before == null || before.Pictures < 2) return;
+            if (before == null || before.Pictures < 2)
+            {
+                log.Write("lock: nothing to mirror, " + Describe(before));
+                return;
+            }
             windows = SaveWindows();
 
             const int notTried = -1;
