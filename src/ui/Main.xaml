@@ -90,13 +90,20 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <StackPanel>
-        <CheckBox x:Name="Autostart" Style="{StaticResource Toggle}" Content="Запускать вместе с Windows"/>
-        <CheckBox x:Name="LockPicture" Style="{StaticResource Toggle}" Content="Обои на втором мониторе при блокировке" Margin="0,10,0,0"
+      <Grid.RowDefinitions>
+        <RowDefinition Height="28"/>
+        <RowDefinition Height="32"/>
+      </Grid.RowDefinitions>
+      <CheckBox x:Name="Autostart" Style="{StaticResource Toggle}" Content="Запускать вместе с Windows" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+        <CheckBox x:Name="LockPicture" Style="{StaticResource Toggle}" Content="Обои на втором мониторе при блокировке" VerticalAlignment="Center"
                   ToolTip="Пока компьютер заблокирован, на остальных мониторах вместо чёрного экрана видны обои блокировки. При первом включении нужны права администратора"/>
+        <Button x:Name="ChoosePicture" Style="{StaticResource Button}" Height="28" Padding="12,0" Margin="16,0,0,0"
+                ToolTip="Показывать при блокировке свою картинку вместо обоев. Программа сохранит её копию"/>
+        <Button x:Name="ResetPicture" Style="{StaticResource Button}" Height="28" Padding="12,0" Margin="8,0,0,0" Content="Вернуть обои блокировки"/>
       </StackPanel>
-      <TextBlock x:Name="Status" Grid.Column="1" Foreground="{DynamicResource Muted}" TextAlignment="Right" VerticalAlignment="Bottom"
-                 TextTrimming="CharacterEllipsis" Margin="24,0,0,0"/>
+      <TextBlock x:Name="Status" Grid.Column="1" Foreground="{DynamicResource Muted}" TextAlignment="Right" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" Margin="24,0,0,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
     </Grid>
   </Grid>
 </Window>

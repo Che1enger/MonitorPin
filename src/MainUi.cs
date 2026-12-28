@@ -45,6 +45,7 @@ namespace MonitorPin
         readonly TextBlock status;
         readonly FrameworkElement empty;
         readonly CheckBox autostart, lockPicture;
+        readonly Button choosePicture, resetPicture;
         List<MonitorInfo> monitors = new List<MonitorInfo>();
         bool refreshing, switching;
 
@@ -81,6 +82,11 @@ namespace MonitorPin
             // Не Click: его не бывает, когда переключатель нажимают через экранный диктор.
             lockPicture.Checked += delegate { SwitchLockPicture(true); };
             lockPicture.Unchecked += delegate { SwitchLockPicture(false); };
+            choosePicture = Ui.Find<Button>(Window, "ChoosePicture");
+            resetPicture = Ui.Find<Button>(Window, "ResetPicture");
+            choosePicture.Click += delegate { ChoosePicture(); };
+            resetPicture.Click += delegate { SetPicture(null); };
+            ShowPictureButtons();
 
             Window.Closing += delegate(object s, CancelEventArgs e)
             {
@@ -327,9 +333,7 @@ namespace MonitorPin
         async void SwitchLockPicture(bool on)
         {
             if (switching) return;
-            switching = true;
-            lockPicture.IsEnabled = false;
-            status.Text = "Подтвердите запрос Windows, если он появится";
+            SetSwitching(true);
             string error = await Task.Run(() => on ? picture.TurnOn() : picture.TurnOff());
 
             // Выключается в любом случае: программа с обоями уже закрыта, даже если удалить её не разрешили.
@@ -337,9 +341,44 @@ namespace MonitorPin
             lockPicture.IsChecked = store.LockPicture;
             if (on) status.Text = error == null ? "При блокировке на втором мониторе будут обои" : "Не удалось включить обои: " + error;
             else status.Text = error == null ? "Обои при блокировке выключены" : "Обои выключены, но программа осталась в Program Files: " + error;
-            lockPicture.IsEnabled = true;
-            switching = false;
+            SetSwitching(false);
             SaveRules();
+        }
+
+        void ChoosePicture()
+        {
+            var d = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Выберите картинку для второго монитора",
+                Filter = "Картинки|*.png;*.jpg;*.jpeg;*.jfif;*.webp;*.bmp;*.gif;*.tif;*.tiff;*.heic;*.heif;*.avif;*.jxl|Все файлы|*.*"
+            };
+            if (d.ShowDialog(Window) == true) SetPicture(d.FileName);
+        }
+
+        async void SetPicture(string file)
+        {
+            if (switching) return;
+            SetSwitching(true);
+            string error = await Task.Run(() => picture.SetPicture(file));
+            if (error != null) status.Text = "Картинка не изменилась: " + error;
+            else status.Text = file == null ? "При блокировке снова будут обои" : "При блокировке будет ваша картинка";
+            SetSwitching(false);
+        }
+
+        void SetSwitching(bool on)
+        {
+            switching = on;
+            if (on) status.Text = "Подождите. Если Windows спросит разрешение, подтвердите";
+            lockPicture.IsEnabled = choosePicture.IsEnabled = resetPicture.IsEnabled = !on;
+            ShowPictureButtons();
+        }
+
+        void ShowPictureButtons()
+        {
+            bool custom = CustomPicture.Exists;
+            choosePicture.Content = custom ? "Другая картинка" : "Своя картинка";
+            choosePicture.Visibility = store.LockPicture ? Visibility.Visible : Visibility.Collapsed;
+            resetPicture.Visibility = store.LockPicture && custom ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void ShowPlaced(Rule r, MonitorInfo m, int error)

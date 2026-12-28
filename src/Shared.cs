@@ -7,7 +7,10 @@ namespace MonitorPin
     internal static class HelperInfo
     {
         /// <summary>Поднимайте при каждом изменении src/lock, иначе у пользователей останется старая копия.</summary>
-        public const string Version = "1.0.0.0";
+        public const string Version = "1.1.0.0";
+
+        /// <summary>Своя картинка вместо обоев блокировки. Файла нет - показываем обои.</summary>
+        public static readonly string CustomPicture = Path.Combine(Log.DefaultFolder, "picture.png");
     }
 
     /// <summary>Короткий журнал рядом с правилами: по нему видно, что было, пока компьютер заблокирован.</summary>

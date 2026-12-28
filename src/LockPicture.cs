@@ -46,6 +46,30 @@ namespace MonitorPin
             return File.Exists(exe) ? Elevate("remove") : null;
         }
 
+        /// <summary>Меняет картинку на свою. source = null возвращает обои блокировки.</summary>
+        public string SetPicture(string source)
+        {
+            string ready = HelperInfo.CustomPicture + ".tmp";
+            try
+            {
+                if (source != null) CustomPicture.Convert(source, ready);
+                if (InstalledVersion() != HelperInfo.Version)
+                {
+                    // Прежняя версия программы о своей картинке не знает, её надо обновить.
+                    string error = TurnOn();
+                    if (error != null) { Start(); return error; }
+                }
+                CustomPicture.Remove();
+                if (source != null) File.Move(ready, HelperInfo.CustomPicture);
+            }
+            catch (NotSupportedException) { return Failed("это не картинка, или Windows не знает такой формат"); }
+            catch (FileFormatException) { return Failed("файл повреждён"); }
+            catch (Exception e) { return Failed(e.Message); } // у кодеков бывают и свои ошибки
+            finally { File.Delete(ready); }
+            Stop();
+            return Start(); // новая картинка готовится сразу, а не при блокировке
+        }
+
         public string Start()
         {
             lock (gate)

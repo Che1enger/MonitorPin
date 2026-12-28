@@ -22,7 +22,7 @@ using Timer = System.Windows.Forms.Timer;
 [assembly: AssemblyVersion(MonitorPin.HelperInfo.Version)]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
-// Пока компьютер заблокирован, показывает обои блокировки на всех мониторах, кроме главного.
+// Пока компьютер заблокирован, показывает обои блокировки или свою картинку на всех мониторах, кроме главного.
 // Программа отдельная и маленькая, потому что ей нужно право рисовать поверх экрана блокировки (uiAccess).
 namespace MonitorPin
 {
@@ -149,10 +149,10 @@ namespace MonitorPin
             return fitted.TryGetValue(size, out b) ? b : null;
         }
 
-        /// <summary>Возвращает old, если ни обои, ни размеры мониторов не изменились.</summary>
-        public static Pictures Load(Pictures old, List<Size> sizes)
+        /// <summary>Возвращает old, если ни картинка, ни размеры мониторов не изменились.</summary>
+        public static Pictures Load(Pictures old, List<Size> sizes, string custom)
         {
-            byte[] data = ReadLockScreen();
+            byte[] data = ReadCustom(custom) ?? ReadLockScreen();
             string key;
             using (var sha = SHA256.Create()) key = Convert.ToBase64String(sha.ComputeHash(data));
             if (old != null && old.key == key && sizes.All(s => old.Get(s) != null)) return old;
@@ -168,6 +168,13 @@ namespace MonitorPin
         {
             foreach (var b in fitted.Values) b.Dispose();
             fitted.Clear();
+        }
+
+        static byte[] ReadCustom(string path)
+        {
+            try { return File.Exists(path) ? File.ReadAllBytes(path) : null; }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
         }
 
         // Windows сама отдаёт текущие обои блокировки. Вызываем через отражение, чтобы сборке не нужен был Windows SDK.
@@ -369,7 +376,7 @@ namespace MonitorPin
                 var old = pictures;
                 try
                 {
-                    var fresh = await Task.Run(() => Pictures.Load(old, sizes));
+                    var fresh = await Task.Run(() => Pictures.Load(old, sizes, HelperInfo.CustomPicture));
                     if (fresh != old)
                     {
                         pictures = fresh;
@@ -379,7 +386,7 @@ namespace MonitorPin
                 }
                 catch (Exception e)
                 {
-                    log.Write("lock picture: cannot read the lock screen picture, " + (e.InnerException ?? e).Message);
+                    log.Write("lock picture: cannot read the picture, " + (e.InnerException ?? e).Message);
                 }
                 GC.Collect(); // исходная картинка занимает десятки мегабайт, а живём мы долго
             }

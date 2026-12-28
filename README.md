@@ -12,7 +12,7 @@ Windows has no setting for this: an app opens wherever it last remembered being,
 - Six window positions: as is, maximized, or the left, right, top or bottom half.
 - Pick apps from the ones open now, from everything installed, or by choosing a file. Microsoft Store apps and browser web apps (PWAs) are supported.
 - One button to rearrange the windows that are already open.
-- Optional lock screen wallpaper on the other monitors. Windows shows the lock screen only on the main one and leaves the rest black.
+- Optional lock screen wallpaper, or a picture of your choice, on the other monitors. Windows shows the lock screen only on the main one and leaves the rest black.
 - Optional start with Windows.
 - Light and dark theme, following the system.
 
@@ -47,6 +47,8 @@ The interface is currently in Russian only. These are the main controls:
 | Открыть | Launch the app, or move its open window |
 | Запускать вместе с Windows | Start with Windows |
 | Обои на втором мониторе при блокировке | Show the lock screen wallpaper on the other monitors |
+| Своя картинка / Другая картинка | Choose your own picture for them |
+| Вернуть обои блокировки | Go back to the lock screen wallpaper |
 | Как обычно | Keep the window's own size |
 | На весь экран | Maximized |
 | Левая / Правая / Верхняя / Нижняя половина | Left / right / top / bottom half |
@@ -86,6 +88,7 @@ Two details make the rules reliable:
 | `src/Monitors.cs` | Lists monitors and finds saved ones |
 | `src/Rules.cs` | Rules and their storage |
 | `src/LockPicture.cs` | Installs, starts and removes the lock screen helper |
+| `src/CustomPicture.cs` | Converts and stores your own picture |
 | `src/lock/` | The helper that shows the wallpaper |
 | `src/MainUi.cs`, `src/Picker.cs`, `src/ui/` | Interface (WPF) |
 
@@ -101,7 +104,7 @@ So the wallpaper is shown by a separate small program that is built into `Monito
 2. creates a certificate on your computer, signs the helper with it and adds the certificate to the trusted root certificates;
 3. deletes the certificate's private key, so nothing else can ever be signed with it.
 
-The helper takes the current lock screen picture from Windows and crops it to fill each monitor. It never covers the main monitor, takes no keyboard input and closes together with MonitorPin.
+The helper takes the current lock screen picture from Windows, or the one you chose, and crops it to fill each monitor. MonitorPin keeps its own copy of a chosen picture in `%APPDATA%\MonitorPin\picture.png`. It never covers the main monitor, takes no keyboard input and closes together with MonitorPin.
 
 ## Contributing
 
