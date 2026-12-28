@@ -56,8 +56,10 @@ namespace MonitorPin
             Native.RECT r;
             // У свёрнутого окна размер условный, по нему судить нельзя.
             if (!Native.IsIconic(h) && (!Native.GetWindowRect(h, out r) || r.Width < 60 || r.Height < 30)) return false;
-            return !shellClasses.Contains(Native.ClassName(h));
+            return !IsShell(h);
         }
+
+        public static bool IsShell(IntPtr h) { return shellClasses.Contains(Native.ClassName(h)); }
 
         public static List<IntPtr> AllCandidates()
         {

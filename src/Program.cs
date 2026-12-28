@@ -12,7 +12,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("MonitorPin")]
 [assembly: AssemblyProduct("MonitorPin")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace MonitorPin
@@ -82,7 +82,11 @@ namespace MonitorPin
             if (!custom) try { Autostart.FixPath(); } catch (Exception) { }
 
             var watcher = new Watcher();
-            var ui = new MainUi(new RuleStore(config), watcher);
+            string folder = Path.GetDirectoryName(config);
+            Directory.CreateDirectory(folder);
+            var log = new Log(Path.Combine(folder, "log.txt"));
+            var mirror = new LockMirror(watcher, log, folder);
+            var ui = new MainUi(new RuleStore(config), watcher, mirror);
 
             var icon = new Forms.NotifyIcon { Text = "MonitorPin", Icon = System.Drawing.Icon.ExtractAssociatedIcon(ExePath) };
             var menu = new Forms.ContextMenuStrip();
@@ -114,6 +118,16 @@ namespace MonitorPin
             var wait = ThreadPool.RegisterWaitForSingleObject(signal,
                 delegate { app.Dispatcher.BeginInvoke(new Action(ui.Show)); }, null, -1, false);
 
+            SessionSwitchEventHandler session = delegate(object s, SessionSwitchEventArgs e)
+            {
+                if (e.Reason == SessionSwitchReason.SessionLock) mirror.Lock();
+                else if (e.Reason == SessionSwitchReason.SessionUnlock) mirror.Unlock();
+            };
+            SystemEvents.SessionSwitch += session;
+            SessionEndingEventHandler ending = delegate { mirror.RestoreNow(); };
+            SystemEvents.SessionEnding += ending;
+            mirror.Recover();
+
             // При входе в Windows часть программ успевает открыться раньше нас - расставляем и их.
             watcher.Start(tray);
             if (!tray) ui.Show();
@@ -122,6 +136,9 @@ namespace MonitorPin
             wait.Unregister(null);
             SystemEvents.DisplaySettingsChanged -= displays;
             SystemEvents.UserPreferenceChanged -= prefs;
+            SystemEvents.SessionSwitch -= session;
+            SystemEvents.SessionEnding -= ending;
+            mirror.RestoreNow();
             watcher.Stop();
             icon.Visible = false;
             icon.Dispose();

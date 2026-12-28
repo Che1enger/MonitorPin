@@ -85,12 +85,17 @@ namespace MonitorPin
         readonly string path;
         public RuleStore(string path) { this.path = path; }
 
+        /// <summary>Показывать экран блокировки на всех мониторах.</summary>
+        public bool MirrorOnLock { get; set; }
+
         public List<Rule> Load()
         {
             if (!File.Exists(path)) return new List<Rule>();
             try
             {
-                return XDocument.Load(path).Root.Elements("rule").Select(Read).ToList();
+                var root = XDocument.Load(path).Root;
+                MirrorOnLock = (string)root.Attribute("mirrorOnLock") == "true";
+                return root.Elements("rule").Select(Read).ToList();
             }
             catch (Exception)
             {
@@ -119,7 +124,9 @@ namespace MonitorPin
 
         public void Save(IEnumerable<Rule> rules)
         {
-            var doc = new XDocument(new XElement("monitorpin", rules.Select(r => new XElement("rule",
+            var doc = new XDocument(new XElement("monitorpin",
+                new XAttribute("mirrorOnLock", MirrorOnLock ? "true" : "false"),
+                rules.Select(r => new XElement("rule",
                 new XAttribute("name", r.Name ?? ""),
                 new XAttribute("exe", r.Exe ?? ""),
                 new XAttribute("aumid", r.Aumid ?? ""),

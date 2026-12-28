@@ -12,6 +12,7 @@ Windows has no setting for this: an app opens wherever it last remembered being,
 - Six window positions: as is, maximized, or the left, right, top or bottom half.
 - Pick apps from the ones open now, from everything installed, or by choosing a file. Microsoft Store apps and browser web apps (PWAs) are supported.
 - One button to rearrange the windows that are already open.
+- Optional lock screen on every monitor. Windows shows it only on the main one and leaves the others black.
 - Optional start with Windows.
 - Light and dark theme, following the system.
 
@@ -45,6 +46,7 @@ The interface is currently in Russian only. These are the main controls:
 | Расставить открытые окна | Move windows that are already open |
 | Открыть | Launch the app, or move its open window |
 | Запускать вместе с Windows | Start with Windows |
+| Экран блокировки на всех мониторах | Show the lock screen on all monitors |
 | Как обычно | Keep the window's own size |
 | На весь экран | Maximized |
 | Левая / Правая / Верхняя / Нижняя половина | Left / right / top / bottom half |
@@ -60,10 +62,11 @@ Closing the window keeps MonitorPin running in the tray. To quit, right-click th
 - **Only app launches are handled.** Once an app has been open for more than 30 seconds, its new windows are left where they appear.
 - **A window may flash briefly in its old place** before it is moved, because some apps restore their own position after opening.
 - **Apps running as administrator** can only be moved if MonitorPin also runs as administrator.
+- **The lock screen option duplicates the main display while the computer is locked.** Monitors blink when you lock and unlock, then displays and windows return to where they were. It covers monitors connected to the same graphics card as the main one. It does not affect the sign-in screen after a restart, because MonitorPin is not running yet.
 - **The exe is not code-signed**, so SmartScreen or antivirus software may warn about it on other computers.
 - Monitors with different scaling factors are handled in the code but have not been tested yet.
 
-Rules are stored in `%APPDATA%\MonitorPin\rules.xml`. MonitorPin makes no network connections.
+Rules and settings are stored in `%APPDATA%\MonitorPin\rules.xml`. A short log of lock screen switches is kept next to them in `log.txt`. MonitorPin makes no network connections.
 
 ## How it works
 
@@ -74,6 +77,8 @@ Two details make the rules reliable:
 - **Monitors** are identified by their device path, not by names like `\\.\DISPLAY1`, which Windows can reassign.
 - **Apps** are matched without the version number in their path, so rules survive updates of apps such as Discord.
 
+For the lock screen option it calls `SetDisplayConfig` when the session is locked. Each monitor keeps its own rotation, and the change is not saved to the Windows display settings, so a restart always brings back the normal layout.
+
 | File | Purpose |
 | --- | --- |
 | `src/Watcher.cs` | Detects new windows and decides whether to move them |
@@ -81,6 +86,7 @@ Two details make the rules reliable:
 | `src/Apps.cs` | Identifies apps, lists installed ones, loads icons |
 | `src/Monitors.cs` | Lists monitors and finds saved ones |
 | `src/Rules.cs` | Rules and their storage |
+| `src/LockMirror.cs` | Shows the lock screen on every monitor |
 | `src/MainUi.cs`, `src/Picker.cs`, `src/ui/` | Interface (WPF) |
 
 The code targets C# 5, because that is what the compiler bundled with Windows supports.

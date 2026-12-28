@@ -38,19 +38,21 @@ namespace MonitorPin
 
         readonly RuleStore store;
         readonly Watcher watcher;
+        readonly LockMirror mirror;
         readonly ObservableCollection<Rule> rules;
         readonly Lists lists = new Lists();
         readonly Canvas map;
         readonly TextBlock status;
         readonly FrameworkElement empty;
-        readonly CheckBox autostart;
+        readonly CheckBox autostart, mirrorOnLock;
         List<MonitorInfo> monitors = new List<MonitorInfo>();
         bool refreshing;
 
-        public MainUi(RuleStore store, Watcher watcher)
+        public MainUi(RuleStore store, Watcher watcher, LockMirror mirror)
         {
             this.store = store;
             this.watcher = watcher;
+            this.mirror = mirror;
             rules = new ObservableCollection<Rule>(store.Load());
             foreach (var r in rules) r.PropertyChanged += RuleChanged;
 
@@ -72,6 +74,15 @@ namespace MonitorPin
 
             autostart.IsChecked = Autostart.Enabled;
             autostart.Click += delegate { ToggleAutostart(); };
+
+            mirrorOnLock = Ui.Find<CheckBox>(Window, "MirrorOnLock");
+            mirrorOnLock.IsChecked = mirror.Enabled = store.MirrorOnLock;
+            mirrorOnLock.Click += delegate
+            {
+                mirror.Enabled = store.MirrorOnLock = mirrorOnLock.IsChecked == true;
+                SaveRules();
+            };
+            mirror.Finished += err => Window.Dispatcher.BeginInvoke(new Action(() => ShowMirrored(err)));
 
             Window.Closing += delegate(object s, CancelEventArgs e)
             {
@@ -297,9 +308,20 @@ namespace MonitorPin
             watcher.SetRules(rules);
             empty.Visibility = rules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             DrawMap();
-            if (!save) return;
+            if (save) SaveRules();
+        }
+
+        void SaveRules()
+        {
             try { store.Save(rules); }
-            catch (Exception ex) { status.Text = "Не удалось сохранить список: " + ex.Message; }
+            catch (Exception ex) { status.Text = "Не удалось сохранить настройки: " + ex.Message; }
+        }
+
+        void ShowMirrored(int error)
+        {
+            status.Text = error == 0
+                ? DateTime.Now.ToString("HH:mm") + "  Экран блокировки показан на всех мониторах"
+                : "Не удалось показать экран блокировки на всех мониторах (ошибка Windows " + error + ")";
         }
 
         void ShowPlaced(Rule r, MonitorInfo m, int error)
